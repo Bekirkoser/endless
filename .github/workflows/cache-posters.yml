@@ -1,0 +1,40 @@
+name: Cache collection poster assets
+on:
+  push:
+    paths:
+      - '.github/workflows/cache-posters.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  cache:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download verified image formats
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p assets
+          get_poster() {
+            local dest="$1"; shift
+            for url in "$@"; do
+              if curl -fsSL --max-time 25 --retry 1 "$url" -o "$dest.tmp" && file --mime-type -b "$dest.tmp" | grep -qx 'image/jpeg'; then
+                mv "$dest.tmp" "$dest"
+                return 0
+              fi
+              rm -f "$dest.tmp"
+            done
+            echo "::warning::Unable to cache $dest"
+          }
+          get_poster assets/marvel.jpg 'https://image.tmdb.org/t/p/w780/or06FN3Dka5tukK1e9sl16pB3iy.jpg' 'https://upload.wikimedia.org/wikipedia/en/0/0d/Avengers_Endgame_poster.jpg'
+          get_poster assets/dc.jpg 'https://image.tmdb.org/t/p/original/q1B3DSoxROu8qd63A0jdFhv21mU.jpg' 'https://framerusercontent.com/images/k1KHV9RMG0t9kmaE9u7S9sMh64.jpg?height=2048&width=1382'
+          get_poster assets/star-wars.jpg 'https://image.tmdb.org/t/p/w780/6FfCtAuVAW8XJjZ7eWeLibRLWTw.jpg' 'https://upload.wikimedia.org/wikipedia/en/8/87/StarWarsMoviePoster1977.jpg'
+          get_poster assets/harry-potter.jpg 'https://m.media-amazon.com/images/M/MV5BOTA1Mzc2N2ItZWRiNS00MjQzLTlmZDQtMjU0NmY1YWRkMGQ4XkEyXkFqcGc%40._V1_FMjpg_UX1000_.jpg' 'https://www.oscars.org/sites/oscars/files/deathly_hallows_poster.jpg?VersionId=2IS4MYlDOwxTRqs7_VUvqHukqKtOtphW'
+          git add assets/
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Cache collection posters in repository'
+            git push
+          fi
